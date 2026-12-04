@@ -1,0 +1,27 @@
+# Laboratorio local de OWASP Juice Shop
+# ATENCIÓN: la aplicación es vulnerable a propósito. Nunca la expongas a una red.
+
+name: juiceshop-lab                     # Nombre del proyecto: prefijo de la red y recursos que crea Compose.
+
+services:                               # Lista de servicios (contenedores) del proyecto.
+  juice-shop:                           # Nombre del servicio; se usa en comandos como "docker compose logs juice-shop".
+    image: bkimminich/juice-shop:v20.5.0  # Imagen oficial con versión fija: todos practican con los mismos retos.
+    container_name: juice-shop          # Nombre fijo del contenedor, fácil de recordar.
+    ports:                              # Puertos publicados, con formato IP_HOST:PUERTO_HOST:PUERTO_CONTENEDOR.
+      - "127.0.0.1:3000:3000"           # Solo accesible desde tu equipo. Sin "127.0.0.1" quedaría abierto a toda la red.
+    restart: unless-stopped             # Se reinicia si falla o si reinicia Docker, salvo que tú lo hayas detenido.
+    security_opt:                       # Opciones de seguridad del contenedor.
+      - no-new-privileges:true          # Impide que un proceso gane más privilegios (p. ej., mediante binarios setuid).
+    cap_drop:                           # Capacidades del kernel de Linux que se le quitan al contenedor.
+      - ALL                             # Se quitan todas: la app no las necesita para escuchar en el puerto 3000.
+    healthcheck:                        # Prueba periódica para saber si la app responde, no solo si el proceso existe.
+      test:                             # Comando de la prueba: código de salida 0 = sana, 1 = fallo.
+        - CMD                           # Ejecuta directamente, sin shell (la imagen no tiene shell, curl ni wget).
+        - /nodejs/bin/node              # Se usa el Node.js que ya trae la imagen.
+        - -e                            # Indica a Node que ejecute el código de la línea siguiente.
+        - "fetch('http://127.0.0.1:3000/rest/admin/application-version').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"  # Pide la versión de la app y sale con 0 solo si responde bien.
+      interval: 30s                     # Tiempo entre comprobaciones.
+      timeout: 5s                       # Tiempo máximo de espera de cada comprobación.
+      retries: 3                        # Fallos seguidos necesarios para marcarlo como "unhealthy".
+      start_period: 60s                 # Margen de arranque: los fallos en este periodo no cuentan.
+      start_interval: 5s                # Durante el arranque comprueba cada 5 s (requiere Docker Engine 25 o superior).
